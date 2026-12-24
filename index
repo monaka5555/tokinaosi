@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>宅建 解き直しナビ</title>
+<meta name="claude:search" content="宅建の論点別過去問を5回解き直すための学習ナビ。今日やる行と明日・今週の予定を確認し、解いたら◯△×をタップして記録すると、5回分のマスが埋まっていく。試験日までのロードマップと科目ごとの進み具合も見られる。くすみカラーの落ち着いたスタディプランナー。">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+<script>
+tailwind.config={theme:{extend:{
+ fontFamily:{sans:['"Noto Sans JP"','"Plus Jakarta Sans"','sans-serif'],en:['"Plus Jakarta Sans"','sans-serif']},
+ colors:{
+  greige:{bg:'#f5f3ef',50:'#faf9f7',100:'#efece6',200:'#e2ddd3',300:'#cfc8bb',400:'#b3aa9b',500:'#948a7b',600:'#766d60',700:'#595248',800:'#3d3831',900:'#2c343a'},
+  dusty:{50:'#f1f4f6',100:'#e0e7ec',200:'#c3d1da',300:'#9cb3c2',400:'#7894a6',500:'#5b788a',600:'#496272',700:'#3b505d',800:'#31424d',900:'#28363f'},
+  rose:{dusty:'#b56576',light:'#f7ecee',border:'#e5c5cc'},
+  sage:{dusty:'#6b8e78',light:'#eef4f0',border:'#c5d9cd'},
+  amber:{dusty:'#c48b45',light:'#fbf3e8',border:'#ebd2b0'}},
+ boxShadow:{soft:'0 4px 20px -2px rgba(44,52,58,.06)',card:'0 2px 10px rgba(44,52,58,.04)',float:'0 10px 30px -5px rgba(44,52,58,.14)'}}}}
+</script>
+<style>
+/* VOICE: 落ち着いたホテルライク、でも記録するとちゃんと嬉しい
+   IDEA: 壁に貼った5回解き直し表を、毎朝ひらく手帳にしたもの
+   PICTURE: 今日のカード列と、87行×5回のマス目
+   COLOUR and TYPE: グレージュ地にくすみブルー、◯セージ・△アンバー・×ローズ。Noto Sans JP
+   LAYOUT: スマホ1カラム＋下タブ、PCは上タブ */
+:root{color-scheme:light}
+body{background:#f5f3ef;color:#2c343a;-webkit-tap-highlight-color:transparent}
+.no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{scrollbar-width:none}
+.tap{transition:transform .12s cubic-bezier(.2,0,0,1),background-color .15s,border-color .15s}.tap:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #5b788a;outline-offset:2px}
+.pb-safe{padding-bottom:env(safe-area-inset-bottom,0)}
+.cell{height:22px;border-radius:6px;border:1px solid #e2ddd3;background:#faf9f7}
+.cell.o{background:#6b8e78;border-color:#6b8e78}.cell.t{background:#c48b45;border-color:#c48b45}.cell.x{background:#b56576;border-color:#b56576}
+.cell.due{border:2px solid #5b788a;background:#f1f4f6}
+.fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:60}
+.fx i{position:absolute;top:-20px;width:9px;height:13px;border-radius:3px;animation:fall 1.4s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.2}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}.pop{animation:pop .35s ease-out}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="宅建ナビ"></head>
+<body class="min-h-screen flex flex-col antialiased">
+<div id="toast" class="fixed top-4 left-4 right-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+<div class="fx" id="fx"></div>
+
+<header class="sticky top-0 z-30 bg-[#f5f3ef]/95 backdrop-blur-md border-b border-greige-200">
+ <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+  <div class="flex items-center gap-2.5 min-w-0">
+   <div class="w-9 h-9 rounded-xl bg-dusty-500 text-white flex items-center justify-center shrink-0"><i data-lucide="compass" class="w-5 h-5"></i></div>
+   <div class="min-w-0">
+    <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">宅建2027 解き直しナビ</h1>
+    <p class="text-[11px] text-greige-600"><span id="h-date"></span>・試験まで<span id="h-count" class="font-en font-bold"></span>日<br>解いた数 延べ<b id="h-total">0</b>問</p>
+   </div>
+  </div>
+  <nav class="hidden md:flex items-center bg-greige-100 p-1 rounded-xl border border-greige-200/80" id="pcnav"></nav>
+  <div class="flex items-center gap-2 shrink-0">
+   <button id="morning-btn" class="tap px-2.5 py-2 rounded-xl border text-xs font-medium flex items-center gap-1.5 min-h-[40px]"><i data-lucide="sun" class="w-3.5 h-3.5"></i><span id="morning-label">朝活</span></button>
+   <div class="flex items-center gap-1 px-2.5 py-2 rounded-xl bg-white border border-greige-200 text-xs font-semibold min-h-[40px]" title="連続学習日数（1日1問でもOK）"><i data-lucide="flame" class="w-3.5 h-3.5 text-rose-dusty"></i><span id="h-streak" class="font-en font-bold">0</span><span class="text-[11px] font-normal text-greige-600">日</span></div>
+  </div>
+ </div>
+</header>
+
+<main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 pb-28 md:pb-12">
+
+<!-- 今日 -->
+<section id="v-today" class="tab-view space-y-5">
+ <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-greige-200/80 space-y-4">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+   <div>
+    <div class="text-xs text-dusty-600 font-semibold">ズレたらその行だけ数え直せばOK</div>
+    <h2 class="text-lg sm:text-xl font-bold mt-0.5" id="today-title">今日やること</h2>
+   </div>
+   <div class="flex items-center bg-greige-100 p-1 rounded-xl border border-greige-200/70 self-start sm:self-auto">
+    <button data-mode="normal" class="mode-btn tap px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i>通常モード</button>
+    <button data-mode="low" class="mode-btn tap px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5"><i data-lucide="battery-low" class="w-3.5 h-3.5"></i>催事・疲労(1問でOK)</button>
+   </div>
+  </div>
+  <div class="grid grid-cols-3 gap-2.5">
+   <div class="bg-greige-50 rounded-xl p-3 border border-greige-200/60 text-center"><div class="text-[11px] text-greige-600">今日の残り</div><div class="text-2xl font-en font-bold text-dusty-600"><span id="s-left">0</span><span class="text-xs font-sans font-normal text-greige-500 ml-0.5">行</span></div></div>
+   <div class="bg-greige-50 rounded-xl p-3 border border-greige-200/60 text-center"><div class="text-[11px] text-greige-600">今日の完了</div><div class="text-2xl font-en font-bold text-sage-dusty"><span id="s-done">0</span><span class="text-xs font-sans font-normal text-greige-500 ml-0.5">行</span></div></div>
+   <div class="bg-greige-50 rounded-xl p-3 border border-greige-200/60 text-center"><div class="text-[11px] text-greige-600">1周目の進み</div><div class="text-2xl font-en font-bold"><span id="s-pct">0</span><span class="text-xs font-en font-normal text-greige-500 ml-0.5">%</span></div></div>
+  </div>
+ </div>
+
+ <div id="low-banner" class="hidden bg-rose-light border border-rose-border rounded-2xl p-4 sm:p-5 space-y-3">
+  <div class="flex items-start gap-2.5">
+   <div class="w-8 h-8 rounded-xl bg-rose-dusty text-white flex items-center justify-center shrink-0"><i data-lucide="heart-handshake" class="w-4 h-4"></i></div>
+   <div><h3 class="text-sm font-bold">催事・疲労モード（ゼロの日を作らない）</h3>
+   <p class="text-xs text-greige-700 mt-0.5 leading-relaxed">下の<strong>いちばん上の1行</strong>か、過去問アプリで1問だけ解けば今日は合格。残りは明日以降に自動でずれるから大丈夫。</p></div>
+  </div>
+  <div class="flex items-center justify-between gap-2 bg-white/80 rounded-xl p-3 border border-rose-border/70">
+   <span class="text-xs font-semibold text-greige-800">アプリ等で1問だけ解いた</span>
+   <button id="one-btn" class="tap px-3.5 py-2.5 rounded-xl bg-rose-dusty text-white text-xs font-bold flex items-center gap-1.5"><i data-lucide="check" class="w-3.5 h-3.5"></i><span>1問達成を記録</span></button>
+  </div>
+ </div>
+
+ <div id="today-list" class="space-y-3"></div>
+
+ <div class="space-y-2 pt-1">
+  <h3 class="text-sm font-bold flex items-center gap-2 px-1"><span class="w-2 h-2 rounded-full bg-dusty-400"></span>明日やること</h3>
+  <div id="tmr-list" class="bg-white rounded-2xl px-4 py-2 shadow-card border border-greige-200/80"></div>
+ </div>
+ <p id="save-note" class="text-center text-[11px] text-greige-500"></p>
+</section>
+
+<!-- 今週 -->
+<section id="v-week" class="tab-view hidden space-y-3">
+ <div class="px-1"><h2 class="text-lg font-bold">今週の予定</h2><p class="text-xs text-greige-600 mt-0.5">新しい行は「今日やる」で前倒しできるよ。バーは問題数の目安</p></div>
+ <div id="week-list" class="space-y-3"></div>
+</section>
+
+<!-- ロードマップ -->
+<section id="v-road" class="tab-view hidden space-y-5">
+ <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-soft border border-greige-200/80 space-y-4">
+  <div class="flex items-start justify-between gap-3">
+   <div><span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-dusty-100 text-dusty-800">2027年10月17日 一発合格プラン</span>
+   <h2 class="text-lg sm:text-xl font-bold mt-1.5">今のペース診断</h2></div>
+   <div class="text-right shrink-0"><div class="text-[11px] text-greige-500">試験まで</div><div class="text-xl font-en font-bold text-dusty-600"><span id="r-days">0</span><span class="text-xs font-sans">日</span></div></div>
+  </div>
+  <div id="r-pace" class="p-4 rounded-xl bg-dusty-50 border border-dusty-200"></div>
+  <div class="space-y-3.5 pt-1">
+   <h3 class="text-xs font-bold text-greige-700">科目別の進み具合（勉強する順）</h3>
+   <div id="r-bars" class="space-y-3.5"></div>
+  </div>
+ </div>
+ <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-soft border border-greige-200/80 space-y-4">
+  <h3 class="text-base font-bold flex items-center gap-2"><i data-lucide="milestone" class="w-5 h-5 text-dusty-500"></i>合格までの流れ</h3>
+  <div id="r-phases" class="relative pl-6 border-l-2 border-dusty-200 space-y-6 my-2"></div>
+ </div>
+</section>
+
+<!-- 87行 -->
+<section id="v-table" class="tab-view hidden space-y-4">
+ <div class="bg-white rounded-2xl p-4 shadow-card border border-greige-200/80 space-y-3">
+  <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="t-cats"></div>
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+   <div class="relative"><i data-lucide="search" class="w-4 h-4 text-greige-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+   <input type="text" id="t-q" placeholder="行番号・論点・問題番号・メモで検索" class="w-full pl-9 pr-3 py-2.5 bg-greige-50 border border-greige-200 rounded-xl text-base sm:text-sm"></div>
+   <select id="t-st" class="bg-greige-50 border border-greige-200 rounded-xl px-3 py-2.5 text-base sm:text-sm">
+    <option value="ALL">状態：すべて</option><option value="weak">△・×がある行</option><option value="active">解き直し中</option><option value="unstarted">まだ始めていない</option><option value="graduated">5回完了</option>
+   </select>
+  </div>
+ </div>
+ <div class="flex items-center justify-between px-1 text-xs text-greige-600"><span>該当 <strong id="t-count" class="font-en">87</strong> 行</span><span>タップでメモ・記録の直し</span></div>
+ <div id="t-list" class="space-y-2.5"></div>
+</section>
+</main>
+
+<nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-greige-200 pb-safe shadow-float"><div class="grid grid-cols-4 h-16" id="mobnav"></div></nav>
+
+<!-- 行の詳細 -->
+<div id="modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-greige-900/45 p-0 sm:p-4" role="dialog" aria-modal="true">
+ <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl shadow-float border border-greige-200 overflow-hidden">
+  <div class="px-5 py-4 border-b border-greige-100 flex items-center justify-between bg-greige-50">
+   <div class="flex items-center gap-2"><span id="m-badge" class="px-2 py-0.5 rounded-md text-xs font-en font-bold bg-dusty-500 text-white"></span><span id="m-cat" class="text-xs font-semibold text-dusty-700"></span></div>
+   <button id="m-x" class="p-2 rounded-lg text-greige-500 hover:bg-greige-200/50" aria-label="とじる"><i data-lucide="x" class="w-5 h-5"></i></button>
+  </div>
+  <div class="p-5 sm:p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+   <div><h3 id="m-title" class="text-base sm:text-lg font-bold"></h3><p id="m-range" class="text-xs text-greige-500 mt-1"></p></div>
+   <div class="space-y-2">
+    <div class="flex items-center justify-between text-xs"><span class="font-bold text-greige-700">5回の解き直し</span><span id="m-next" class="font-semibold text-dusty-600"></span></div>
+    <div id="m-steps" class="grid grid-cols-5 gap-1.5"></div>
+   </div>
+   <div class="space-y-2"><div class="text-xs font-bold text-greige-700">これまでの記録（日付・印を直せる）</div><div id="m-hist" class="space-y-1.5"></div><button id="m-add" class="text-xs underline text-dusty-600 min-h-[36px]">＋過去の記録を追加</button></div>
+   <div class="space-y-2" id="m-rec">
+    <div class="text-xs font-bold text-greige-700" id="m-rec-label"></div>
+    <div class="flex items-center gap-2 text-xs text-greige-600"><label for="m-date">やった日</label><input type="date" id="m-date" class="bg-greige-50 border border-greige-200 rounded-lg px-2.5 py-1.5 text-base sm:text-xs font-en"></div>
+    <div class="grid grid-cols-3 gap-2" id="m-marks"></div>
+   </div>
+   <div class="space-y-1.5">
+    <label for="m-memo" class="block text-xs font-bold text-greige-700">間違えたポイント・根拠メモ</label>
+    <textarea id="m-memo" rows="3" placeholder="例：移転は勤務地が変わったときだけ。引っ越しだけなら変更の登録" class="w-full px-3.5 py-2.5 bg-greige-50 border border-greige-200 rounded-xl text-base sm:text-sm"></textarea>
+   </div>
+   <div class="flex items-center justify-between gap-2 pt-2 border-t border-greige-100">
+    <button id="m-undo" class="px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-dusty hover:bg-rose-light">最後の記録を取り消す</button>
+    <button id="m-save" class="tap px-5 py-2.5 rounded-xl text-xs font-bold bg-dusty-500 text-white">メモを保存してとじる</button>
+   </div>
+  </div>
+ </div>
+</div>
+
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script>
+{
+const ROWS=[["業法","01 宅建業法の基本","1〜4",4,"2026-12-01"],["業法","02 免許（1/4）","5〜8",4,"2026-12-02"],["業法","02 免許（2/4）","9〜11",3,"2026-12-02"],["業法","02 免許（3/4）","12〜14",3,"2026-12-02"],["業法","02 免許（4/4）","15〜17",3,"2026-12-03"],["業法","03 宅地建物取引士（1/2）","18〜21",4,"2026-12-05"],["業法","03 宅地建物取引士（2/2）","22〜24",3,"2026-12-08"],["業法","04 営業保証金（1/2）","25〜28",4,"2026-12-09"],["業法","04 営業保証金（2/2）","29〜31",3,"2026-12-13"],["業法","05 保証協会（1/2）","32〜34",3,"2026-12-14"],["業法","05 保証協会（2/2）","35〜37",3,"2026-12-16"],["業法","06 事務所、案内所等に関する規制（1/2）","38〜41",4,"2026-12-17"],["業法","06 事務所、案内所等に関する規制（2/2）","42〜45",4,"2026-12-19"],["業法","07 業務上の規制（1/10）","46〜49",4,"2026-12-20"],["業法","07 業務上の規制（2/10）","50〜53",4,"2026-12-22"],["業法","07 業務上の規制（3/10）","54〜57",4,"2026-12-23"],["業法","07 業務上の規制（4/10）","58〜61",4,"2026-12-25"],["業法","07 業務上の規制（5/10）","62〜65",4,"2026-12-26"],["業法","07 業務上の規制（6/10）","66〜69",4,"2026-12-28"],["業法","07 業務上の規制（7/10）","70〜73",4,"2026-12-29"],["業法","07 業務上の規制（8/10）","74〜76",3,"2026-12-31"],["業法","07 業務上の規制（9/10）","77〜79",3,"2027-01-03"],["業法","07 業務上の規制（10/10）","80〜82",3,"2027-01-05"],["業法","08 8種制限（1/4）","83〜86",4,"2027-01-06"],["業法","08 8種制限（2/4）","87〜90",4,"2027-01-08"],["業法","08 8種制限（3/4）","91〜93",3,"2027-01-09"],["業法","08 8種制限（4/4）","94〜96",3,"2027-01-11"],["業法","09 報酬に関する制限（1/2）","97〜100",4,"2027-01-12"],["業法","09 報酬に関する制限（2/2）","101〜104",4,"2027-01-14"],["業法","10 監督・罰則（1/2）","105〜108",4,"2027-01-15"],["業法","10 監督・罰則（2/2）","109〜112",4,"2027-01-17"],["業法","11 住宅瑕疵担保履行法","113〜115",3,"2027-01-18"],["法令","法令上の制限（1/16）","1〜4",4,"2027-01-20"],["法令","法令上の制限（2/16）","5〜8",4,"2027-01-24"],["法令","法令上の制限（3/16）","9〜12",4,"2027-01-28"],["法令","法令上の制限（4/16）","13〜16",4,"2027-02-01"],["法令","法令上の制限（5/16）","17〜20",4,"2027-02-05"],["法令","法令上の制限（6/16）","21〜24",4,"2027-02-09"],["法令","法令上の制限（7/16）","25〜28",4,"2027-02-13"],["法令","法令上の制限（8/16）","29〜32",4,"2027-02-17"],["法令","法令上の制限（9/16）","33〜36",4,"2027-02-21"],["法令","法令上の制限（10/16）","37〜40",4,"2027-02-25"],["法令","法令上の制限（11/16）","41〜44",4,"2027-03-01"],["法令","法令上の制限（12/16）","45〜48",4,"2027-03-05"],["法令","法令上の制限（13/16）","49〜52",4,"2027-03-09"],["法令","法令上の制限（14/16）","53〜56",4,"2027-03-13"],["法令","法令上の制限（15/16）","57〜60",4,"2027-03-17"],["法令","法令上の制限（16/16）","61〜63",3,"2027-03-21"],["権利","01 制限行為能力者","1〜4",4,"2027-04-01"],["権利","02 意思表示","5〜9",5,"2027-04-03"],["権利","03 代理（1/2）","10〜12",3,"2027-04-05"],["権利","03 代理（2/2）","13〜15",3,"2027-04-07"],["権利","04 時効","16〜19",4,"2027-04-09"],["権利","05 債務不履行、解除","20〜23",4,"2027-04-11"],["権利","06 危険負担","24",1,"2027-04-13"],["権利","07 弁済、相殺、債権譲渡","25〜29",5,"2027-04-15"],["権利","08 売買","30〜34",5,"2027-04-17"],["権利","09 物権変動","35〜39",5,"2027-04-19"],["権利","10 抵当権（1/2）","40〜43",4,"2027-04-21"],["権利","10 抵当権（2/2）","44〜46",3,"2027-04-23"],["権利","11 連帯債務、保証、連帯債権","47〜50",4,"2027-04-25"],["権利","12 賃貸借","51〜55",5,"2027-04-27"],["権利","13 借地借家法（借地）（1/2）","56〜58",3,"2027-04-29"],["権利","13 借地借家法（借地）（2/2）","59〜61",3,"2027-05-01"],["権利","14 借地借家法（借家）（1/2）","62〜65",4,"2027-05-03"],["権利","14 借地借家法（借家）（2/2）","66〜69",4,"2027-05-05"],["権利","15 請負","70〜71",2,"2027-05-07"],["権利","16 不法行為","72〜75",4,"2027-05-09"],["権利","17 相続（1/2）","76〜78",3,"2027-05-11"],["権利","17 相続（2/2）","79〜81",3,"2027-05-13"],["権利","18 共有","82〜83",2,"2027-05-15"],["権利","19 区分所有法","84〜88",5,"2027-05-17"],["権利","20 不動産登記法","89〜93",5,"2027-05-19"],["権利","21 担保物権・根抵当権・委任ほか（1/2）","94〜97",4,"2027-05-21"],["権利","21 担保物権・根抵当権・委任ほか（2/2）","98〜101",4,"2027-05-23"],["税","税・その他（1/12）","1〜4",4,"2027-05-25"],["税","税・その他（2/12）","5〜8",4,"2027-05-27"],["税","税・その他（3/12）","9〜12",4,"2027-05-29"],["税","税・その他（4/12）","13〜16",4,"2027-05-31"],["税","税・その他（5/12）","17〜20",4,"2027-06-02"],["税","税・その他（6/12）","21〜24",4,"2027-06-04"],["税","税・その他（7/12）","25〜28",4,"2027-06-06"],["税","税・その他（8/12）","29〜32",4,"2027-06-08"],["税","税・その他（9/12）","33〜36",4,"2027-06-10"],["税","税・その他（10/12）","37〜40",4,"2027-06-12"],["税","税・その他（11/12）","41〜44",4,"2027-06-14"],["税","税・その他（12/12）","45〜47",3,"2027-06-16"]];
+const CUM=[0,3,7,14,30],LB=["初日","3日後","1週間後","2週間後","1ヶ月後"];
+const SUBJ={"業法":"宅建業法","法令":"法令上の制限","権利":"権利関係","税":"税・その他"},ORDER=["業法","法令","権利","税"];
+const EXAM="2027-10-17";
+const pad=n=>String(n).padStart(2,"0"),ds=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+const add=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
+const diff=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const md=s=>{const d=pd(s);return (d.getMonth()+1)+"/"+d.getDate()};
+const WD="日月火水木金土",today=()=>ds(new Date());
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const isD=v=>typeof v==="string"&&/^\d{4}-\d\d-\d\d$/.test(v),okm=m=>["o","t","x",""].includes(m)?m:"o";
+let S={L:{},X:{},P:{},E:[],N:{},A:[],M:[],mode:"normal"};
+function clean(o){const s={L:{},X:{},P:{},E:[],N:{},A:[],M:[],mode:"normal"};if(!o||typeof o!=="object")return s;
+ for(const[k,v]of Object.entries(o.L||{}))if(/^\d+-[0-4]$/.test(k)&&v&&isD(v.d))s.L[k]={d:v.d,m:okm(v.m)};
+ for(const[k,v]of Object.entries(o.X||{}))if(/^\d+$/.test(k)&&isD(v))s.X[k]=v;
+ for(const[k,v]of Object.entries(o.P||{}))if(/^\d+$/.test(k)&&isD(v))s.P[k]=v;
+ for(const[k,v]of Object.entries(o.N||{}))if(/^\d+$/.test(k)&&typeof v==="string")s.N[k]=v.slice(0,2000);
+ for(const e of(o.E||[]))if(e&&isD(e.d)&&ROWS[e.r-1])s.E.push({r:+e.r,d:e.d,m:okm(e.m)});
+ s.A=(o.A||[]).filter(isD);s.M=(o.M||[]).filter(isD);s.mode=o.mode==="low"?"low":"normal";return s}
+
+// ---- 予定の計算（紙の表と同じ：初日・3日後・1週間後・2週間後・1ヶ月後） ----
+const planStart=r=>S.P[r]||ROWS[r-1][4];
+const start=r=>(S.L[r+"-0"]||{}).d||planStart(r);
+const nextRep=r=>{for(let i=0;i<5;i++)if(!S.L[r+"-"+i])return i;return 5};
+function dueOf(r,i,prev){if(i===0)return planStart(r);const g=CUM[i]-CUM[i-1];const a=add(start(r),CUM[i]),b=add(prev,Math.max(1,Math.round(g/2)));return a>b?a:b}
+// 今日から順に「予定どおり○」と仮定して並べる（今日と明日が重なる行は1回）
+function plan(last){const t=today(),days={};
+ for(let r=1;r<=ROWS.length;r++){let i=nextRep(r),x=S.X[r]||null,prev=i>0&&i<=5?S.L[r+"-"+(i-1)].d:null;
+  for(let day=t;day<=last;day=add(day,1)){const d=i<5?dueOf(r,i,prev):null;
+   const rep=d&&(d<=day||(x&&x<=day&&d<=add(day,1))),ex=x&&x<=day;if(!rep&&!ex)continue;
+   const od=rep?d:x;(days[day]=days[day]||[]).push({r,i:rep?i:-1,d:od,kind:rep?(i===0?"new":"rep"):"ex",late:od<day});
+   if(rep){if(x&&x<=add(day,1))x=null;prev=day;i++}else x=null}}
+ return days}
+const pr=it=>(it.late?0:10)+(it.kind==="ex"?1:it.kind==="rep"?2:3);
+function itemsOn(day){return(plan(day)[day]||[]).sort((a,b)=>pr(a)-pr(b)||a.r-b.r)}
+const project=itemsOn;
+const total=()=>{let n=0;const ds_=new Set();for(const[k,v]of Object.entries(S.L)){n+=ROWS[k.split("-")[0]-1][3];ds_.add(v.d)}for(const e of S.E){n+=ROWS[e.r-1][3];ds_.add(e.d)}return n+S.A.filter(d=>!ds_.has(d)).length};
+function doneToday(){const t=today(),out=[];
+ for(const[k,v]of Object.entries(S.L))if(v.d===t){const[r,i]=k.split("-").map(Number);out.push({r,i,m:v.m,kind:i===0?"new":"rep",done:true})}
+ S.E.forEach((e,n)=>{if(e.d===t)out.push({r:e.r,i:-1,m:e.m,kind:"ex",done:true,n})});return out.sort((a,b)=>a.r-b.r)}
+const activeDays=()=>new Set([...Object.values(S.L).map(v=>v.d),...S.E.map(e=>e.d),...S.A]);
+function streak(){const days=activeDays();let c=today(),n=0;if(!days.has(c))c=add(c,-1);while(days.has(c)){n++;c=add(c,-1)}return n}
+
+// ---- 表示部品 ----
+const $=id=>document.getElementById(id);
+const MK={o:"○",t:"△",x:"×","":"−"},MKC={o:"text-sage-dusty",t:"text-amber-dusty",x:"text-rose-dusty"};
+const itemLabel=it=>it.kind==="new"?"新しい行（初日）":it.kind==="ex"?"もう一度（△×の確認）":LB[it.i];
+function cells(r,mini){const ni=nextRep(r);let h="";for(let i=0;i<5;i++){const v=S.L[r+"-"+i];h+=`<span class="cell ${v?v.m:i===ni?"due":""}" title="${LB[i]}${v?" "+md(v.d)+" "+MK[v.m]:""}"></span>`}
+ return `<div class="grid grid-cols-5 gap-1 ${mini?"w-full sm:w-56":""}">${h}</div>`}
+function icons(){try{lucide.createIcons()}catch(e){}}
+function card(it){const R=ROWS[it.r-1];
+ const badge=it.done?"":it.late?`<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-greige-100 text-greige-700">遅れ・${md(it.d)}予定</span>`
+  :it.kind==="ex"?`<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-light text-amber-dusty border border-amber-border">前回△×</span>`
+  :it.kind==="new"?`<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sage-light text-sage-dusty border border-sage-border">新規</span>`:"";
+ const memo=S.N[it.r]?`<div class="p-2.5 rounded-xl bg-greige-50 border border-greige-200/70 text-xs text-greige-700 flex items-start gap-2"><i data-lucide="bookmark" class="w-3.5 h-3.5 text-dusty-500 shrink-0 mt-0.5"></i><span>${esc(S.N[it.r])}</span></div>`:"";
+ const act=it.done
+  ?`<div class="flex items-center justify-between pt-2 border-t border-greige-100"><span class="text-xs text-greige-600">${itemLabel(it)} を記録済み</span><span class="flex items-center gap-3"><button class="undo text-[11px] text-greige-500 underline min-h-[36px]" data-r="${it.r}" data-i="${it.i}" data-n="${it.n??""}">取り消す</button><span class="text-2xl font-bold ${MKC[it.m]} pop">${MK[it.m]}</span></span></div>`
+  :`<div class="pt-2 border-t border-greige-100"><div class="text-[11px] text-greige-500 mb-2">解説を隠して解いて、結果をタップ</div><div class="grid grid-cols-3 gap-2">
+    <button class="rec tap py-2.5 rounded-xl bg-sage-light hover:bg-sage-dusty hover:text-white text-sage-dusty border border-sage-border flex flex-col items-center min-h-[52px]" data-r="${it.r}" data-i="${it.i}" data-m="o"><span class="text-base font-bold leading-none">○</span><span class="text-[10px] font-semibold mt-1">理由まで言えた</span></button>
+    <button class="rec tap py-2.5 rounded-xl bg-amber-light hover:bg-amber-dusty hover:text-white text-amber-dusty border border-amber-border flex flex-col items-center min-h-[52px]" data-r="${it.r}" data-i="${it.i}" data-m="t"><span class="text-base font-bold leading-none">△</span><span class="text-[10px] font-semibold mt-1">あやしい</span></button>
+    <button class="rec tap py-2.5 rounded-xl bg-rose-light hover:bg-rose-dusty hover:text-white text-rose-dusty border border-rose-border flex flex-col items-center min-h-[52px]" data-r="${it.r}" data-i="${it.i}" data-m="x"><span class="text-base font-bold leading-none">×</span><span class="text-[10px] font-semibold mt-1">まちがえた</span></button></div></div>`;
+ return `<div class="bg-white rounded-2xl p-4 sm:p-5 shadow-card border ${it.done?"border-sage-border bg-sage-light/40":"border-greige-200/90"} space-y-3">
+  <div class="flex items-start justify-between gap-2"><div class="space-y-1 min-w-0">
+   <div class="flex flex-wrap items-center gap-1.5"><span class="px-2 py-0.5 rounded-md text-[11px] font-en font-bold bg-dusty-500 text-white">${it.r}行目</span><span class="text-xs font-bold text-dusty-700">${SUBJ[R[0]]}</span><span class="text-xs text-greige-500">問題${R[2]}（${R[3]}問）</span>${badge}</div>
+   <h4 class="text-sm sm:text-base font-bold leading-snug">${R[1]}</h4><div class="text-xs font-semibold text-dusty-600">${itemLabel(it)}</div></div>
+   <button class="open p-2.5 rounded-xl text-greige-400 hover:text-greige-800 hover:bg-greige-100 shrink-0" data-r="${it.r}" aria-label="メモ・詳細"><i data-lucide="file-edit" class="w-4 h-4"></i></button></div>
+  ${cells(it.r)}${memo}${act}</div>`}
+const mini=(it,btn)=>`<div class="flex items-center gap-2 py-2.5 border-b border-dashed border-greige-200 last:border-0 text-sm"><b class="text-dusty-600 font-en whitespace-nowrap">${it.r}行目</b><span class="flex-1 min-w-0 truncate">${ROWS[it.r-1][1]}</span><small class="text-greige-500 whitespace-nowrap">${it.kind==="ex"?"もう一度":LB[it.i]}</small>${btn&&it.kind==="new"?`<button class="pull tap px-3 py-1.5 rounded-full bg-dusty-500 text-white text-[11px] font-bold whitespace-nowrap" data-pull="${it.r}">今日やる</button>`:""}</div>`;
+
+// ---- 画面 ----
+const TABS=[["today","今日","sparkles"],["week","今週","calendar-days"],["road","ロードマップ","flag"],["table","87行一覧","table-2"]];
+let tab="today",tcat="ALL";
+function renderNav(){$("pcnav").innerHTML=TABS.map(([k,n,ic])=>`<button data-tab="${k}" class="tap px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${tab===k?"bg-white text-dusty-700":"text-greige-600"}"><i data-lucide="${ic}" class="w-3.5 h-3.5"></i>${n}${k==="today"?`<span class="px-1.5 rounded-full bg-dusty-500 text-white text-[10px] font-en">${itemsOn(today(),true).length}</span>`:""}</button>`).join("");
+ $("mobnav").innerHTML=TABS.map(([k,n,ic])=>`<button data-tab="${k}" class="flex flex-col items-center justify-center gap-1 ${tab===k?"text-dusty-600":"text-greige-500"}"><span class="relative"><i data-lucide="${ic}" class="w-5 h-5"></i>${k==="today"&&itemsOn(today(),true).length?`<span class="absolute -top-1.5 -right-2.5 px-1.5 text-[10px] font-en font-bold rounded-full bg-dusty-500 text-white">${itemsOn(today(),true).length}</span>`:""}</span><span class="text-[10px] font-semibold">${n}</span></button>`).join("")}
+function renderToday(){const t=today(),d=pd(t);
+ const todo=itemsOn(t,true),dn=doneToday(),low=S.mode==="low";
+ $("today-title").textContent=`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）にやること`;
+ $("s-left").textContent=todo.length;$("s-done").textContent=dn.length;
+ $("s-pct").textContent=Math.round(Object.keys(S.L).length/(ROWS.length*5)*100);
+ document.querySelectorAll(".mode-btn").forEach(b=>b.className=`mode-btn tap px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${b.dataset.mode===S.mode?(S.mode==="low"?"bg-rose-dusty text-white":"bg-white text-dusty-700"):"text-greige-600"}`);
+ $("low-banner").classList.toggle("hidden",!low);
+ const shown=low?todo.slice(0,1):todo;
+ let h="";
+ if(!todo.length&&dn.length)h+=`<div class="bg-dusty-500 text-white rounded-2xl p-5 text-center font-bold pop">今日の分、ぜんぶ終わり！おつかれさま</div>`;
+ if(!todo.length&&!dn.length)h+=`<div class="bg-white rounded-2xl p-6 text-center border border-greige-200/80 shadow-card"><div class="w-11 h-11 rounded-2xl bg-sage-light text-sage-dusty flex items-center justify-center mx-auto mb-2.5"><i data-lucide="coffee" class="w-6 h-6"></i></div><p class="text-sm font-bold">今日は解き直しのない日</p><p class="text-xs text-greige-500 mt-1">休むのも計画のうち。余裕があれば「今週」から新しい行を前倒しできるよ</p></div>`;
+ h+=shown.map(card).join("");
+ if(low&&todo.length>1)h+=`<p class="text-center text-xs text-greige-500">ほかに${todo.length-1}行あるけど、今日は1行で十分</p>`;
+ h+=dn.map(card).join("");$("today-list").innerHTML=h;
+ const tm=project(add(t,1));$("tmr-list").innerHTML=tm.length?tm.map(it=>mini(it)).join(""):`<p class="py-3 text-sm text-greige-500 text-center">明日は予定なし</p>`}
+function renderWeek(){const t=today(),todo=itemsOn(t,true);let w="";
+ for(let k=0;k<7;k++){const day=add(t,k),its=k===0?todo:project(day),q=its.reduce((s,it)=>s+ROWS[it.r-1][3],0);
+  w+=`<div class="bg-white rounded-2xl p-4 shadow-card border ${k===0?"border-dusty-400":"border-greige-200/80"}"><div class="flex items-baseline justify-between"><h3 class="font-bold">${k===0?"今日":k===1?"明日":md(day)}（${WD[pd(day).getDay()]}）</h3><span class="text-xs text-greige-500">${its.length?its.length+"行・約"+q+"問":"お休み"}</span></div>
+  <div class="h-2 rounded-full bg-greige-100 my-2 overflow-hidden"><div class="h-full bg-dusty-400 rounded-full" style="width:${Math.min(100,q*5)}%"></div></div>${its.map(it=>mini(it,k>0)).join("")}</div>`}
+ $("week-list").innerHTML=w}
+function renderRoad(){const t=today();$("r-days").textContent=diff(t,EXAM);
+ const planned=ROWS.filter(R=>R[4]<t).length,started=ROWS.filter((R,n)=>S.L[(n+1)+"-0"]).length,gap=started-planned;
+ const msg=gap>0?`予定より<strong>${gap}行先行</strong>してるよ。この貯金で2〜3月の山がなだらかになる`:gap===0?`<strong>予定どおり</strong>のペース。このまま続けよう`:`予定より<strong>${-gap}行遅れ</strong>。「今週」で新しい行を前倒しして、休みの日に取り戻そう`;
+ $("r-pace").innerHTML=`<div class="flex items-start gap-2.5"><i data-lucide="compass" class="w-5 h-5 text-dusty-600 shrink-0 mt-0.5"></i><div class="space-y-1 text-xs leading-relaxed"><div class="font-bold text-sm text-dusty-900">始めた行：${started} / 87行（昨日までの予定 ${planned}行）</div><p>${msg}。1周目は6月中旬に最後の行を始めて、解き直しは7月中旬に完了する予定。</p></div></div>`;
+ $("r-bars").innerHTML=ORDER.map((k,ix)=>{const rs=ROWS.map((R,n)=>[n+1,R]).filter(([,R])=>R[0]===k),tot=rs.length*5;let o=0,tr=0,x=0;
+  rs.forEach(([r])=>{for(let i=0;i<5;i++){const v=S.L[r+"-"+i];if(v)v.m==="o"?o++:v.m==="t"?tr++:x++}});
+  const p=n=>(n/tot*100).toFixed(1),per=Math.round((o+tr+x)/tot*100),from=md(ROWS[rs[0][0]-1][4]),to=md(ROWS[rs[rs.length-1][0]-1][4]);
+  return `<div class="space-y-1.5"><div class="flex items-center justify-between text-xs"><div class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-dusty-100 text-dusty-800 font-en font-bold text-[10px] flex items-center justify-center">${ix+1}</span><span class="font-bold">${SUBJ[k]}</span><span class="text-greige-500">${rs.length}行・${from}〜${to}開始</span></div><span class="font-en font-bold text-dusty-700">${per}%</span></div>
+  <div class="h-2.5 w-full bg-greige-100 rounded-full overflow-hidden flex"><div style="width:${p(o)}%" class="bg-sage-dusty"></div><div style="width:${p(tr)}%" class="bg-amber-dusty"></div><div style="width:${p(x)}%" class="bg-rose-dusty"></div></div></div>`}).join("")+`<div class="flex gap-3 text-[11px] text-greige-500"><span><i class="inline-block w-2.5 h-2.5 rounded-sm bg-sage-dusty mr-1"></i>○</span><span><i class="inline-block w-2.5 h-2.5 rounded-sm bg-amber-dusty mr-1"></i>△</span><span><i class="inline-block w-2.5 h-2.5 rounded-sm bg-rose-dusty mr-1"></i>×</span></div>`;
+ const PH=[["2026-12-01","2027-07-16","1周目：5回解き直し表を全87行","宅建業法（〜1月中旬）→ 法令上の制限（1〜3月、家族の予定に合わせてゆっくり）→ 権利関係（4〜5月）→ 税・その他（6月）。最後の1ヶ月後の解き直しは7/16"],
+  ["2027-07-01","2027-08-31","2周目：全問を1回ずつ","1日5〜6問ペース。×だけ1週間後にもう一度。8月中に年度別過去問1回と、会場模試1回"],
+  ["2027-09-01","2027-09-30","3周目：△×だけ＋模試","2周目までの△×を解き直し。年度別過去問と模試を2〜3回、点数より「どこで落としたか」を見る"],
+  ["2027-10-01",EXAM,"総仕上げ","余白メモを見返して、体調を整える。10/17 本試験"]];
+ $("r-phases").innerHTML=PH.map(([a,b,n,x])=>{const now=t>=a&&t<=b,past=t>b;
+  return `<div class="relative"><span class="absolute -left-[31px] top-1 w-4 h-4 rounded-full border-4 border-white ${now?"bg-dusty-500":past?"bg-sage-dusty":"bg-greige-300"}"></span><div class="flex flex-wrap items-center justify-between gap-1"><span class="text-xs font-bold font-en ${now?"text-dusty-600":"text-greige-500"}">${md(a)} 〜 ${md(b)}</span>${now?`<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-dusty-100 text-dusty-800">今ここ</span>`:""}</div><h4 class="text-sm font-bold mt-0.5">${n}</h4><p class="text-xs text-greige-600 mt-1 leading-relaxed">${x}</p></div>`}).join("")}
+function renderTable(){$("t-cats").innerHTML=[["ALL","すべて(87)"],...ORDER.map(k=>[k,`${SUBJ[k]}(${ROWS.filter(R=>R[0]===k).length})`])].map(([k,n])=>`<button data-tcat="${k}" class="tap px-3 py-2 rounded-xl text-xs whitespace-nowrap ${tcat===k?"bg-dusty-500 text-white font-semibold":"bg-greige-100 text-greige-700"}">${n}</button>`).join("");
+ const q=$("t-q").value.trim().toLowerCase(),st=$("t-st").value;
+ const list=ROWS.map((R,n)=>n+1).filter(r=>{const R=ROWS[r-1],ni=nextRep(r),ms=[0,1,2,3,4].map(i=>(S.L[r+"-"+i]||{}).m);
+  if(tcat!=="ALL"&&R[0]!==tcat)return false;
+  if(st==="weak"&&!ms.some(m=>m==="t"||m==="x"))return false;if(st==="active"&&(ni===0||ni===5))return false;if(st==="unstarted"&&ni!==0)return false;if(st==="graduated"&&ni!==5)return false;
+  if(q&&!(`${r}行目 ${R[1]} 問題${R[2]} ${SUBJ[R[0]]} ${S.N[r]||""}`.toLowerCase().includes(q)))return false;return true});
+ $("t-count").textContent=list.length;
+ $("t-list").innerHTML=list.length?list.map(r=>{const R=ROWS[r-1],ni=nextRep(r);let nx="";
+  if(ni===5)nx=`<span class="text-sage-dusty font-bold">5回完了</span>`;else{const d=dueOf(r,ni,ni>0?S.L[r+"-"+(ni-1)].d:null);nx=`${ni===0?"開始":LB[ni]}：${md(d)}`}
+  return `<button data-open="${r}" class="tap w-full text-left bg-white rounded-2xl p-3.5 sm:p-4 shadow-card border border-greige-200/80 hover:border-dusty-400 space-y-2"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><span class="px-2 py-0.5 rounded text-[11px] font-en font-bold bg-greige-100 text-greige-800">${r}行目</span><span class="text-[11px] font-semibold text-dusty-700">${SUBJ[R[0]]}</span><span class="text-[11px] text-greige-500">問題${R[2]}（${R[3]}問）</span>${S.N[r]?`<i data-lucide="file-text" class="w-3 h-3 text-dusty-500"></i>`:""}</div><div class="text-sm font-bold mt-1 truncate">${R[1]}</div></div><div class="text-right shrink-0 text-[11px] text-greige-600 whitespace-nowrap">${nx}</div></div>${cells(r,true)}</button>`}).join(""):`<div class="bg-white rounded-2xl p-8 text-center text-xs text-greige-500 border border-greige-200/80">条件に合う行はないよ</div>`}
+function render(){const t=today(),d=pd(t);$("h-date").textContent=`${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）`;$("h-count").textContent=diff(t,EXAM);$("h-streak").textContent=streak();$("h-total").textContent=total();
+ const mo=S.M.includes(t);$("morning-btn").className=`tap px-2.5 py-2 rounded-xl border text-xs flex items-center gap-1.5 min-h-[40px] ${mo?"border-amber-border bg-amber-light text-amber-dusty font-bold":"border-greige-200 bg-white text-greige-600"}`;$("morning-label").textContent=mo?"朝活済":"朝活";
+ renderNav();renderToday();if(tab==="week")renderWeek();if(tab==="road")renderRoad();if(tab==="table")renderTable();
+ TABS.forEach(([k])=>$("v-"+k).classList.toggle("hidden",k!==tab));icons()}
+
+// ---- 記録 ----
+function mark(r,i,m,d,n){d=d||today();
+ if(i>=0){if(S.X[r]&&S.X[r]<=add(d,1))delete S.X[r];S.L[r+"-"+i]={d,m};if(m!=="o")S.X[r]=add(d,2)}
+ else{if(n!==undefined&&n!=="")S.E[n]={r,d,m};else S.E.push({r,d,m});if(m==="o")delete S.X[r];else S.X[r]=add(d,2)}
+ save();render();if(m==="o")burst();
+ const left=itemsOn(today(),true).length;toast(left===0?"今日の分、完了！🎉":m==="o"?`できた！あと${left}行`:"記録したよ。2日後にもう一度出てくるよ")}
+function undo(r,i,n){if(i>=0){delete S.L[r+"-"+i];if(S.X[r])delete S.X[r]}else if(n!==""&&n!==undefined)S.E.splice(+n,1);save();render();toast("記録を取り消したよ")}
+function burst(){const fx=$("fx"),cs=["#5b788a","#6b8e78","#c48b45","#b56576","#c3d1da"];fx.innerHTML=Array.from({length:36},(_,k)=>`<i style="left:${Math.random()*100}%;background:${cs[k%5]};animation-delay:${Math.random()*.3}s"></i>`).join("");setTimeout(()=>fx.innerHTML="",1800)}
+function toast(msg){const el=document.createElement("div");el.className="pointer-events-auto px-4 py-3 rounded-xl shadow-float bg-greige-900 text-white text-xs font-medium transition-all duration-300";el.textContent=msg;$("toast").appendChild(el);setTimeout(()=>{el.style.opacity="0";setTimeout(()=>el.remove(),300)},2600)}
+
+// ---- 詳細モーダル ----
+let cur=null;
+function openModal(r){cur=r;const R=ROWS[r-1],ni=nextRep(r);
+ $("m-badge").textContent=r+"行目";$("m-cat").textContent=SUBJ[R[0]];$("m-title").textContent=R[1];$("m-range").textContent=`問題${R[2]}（全${R[3]}問）`;
+ $("m-next").textContent=ni===5?"5回完了":`次は${LB[ni]}：${md(dueOf(r,ni,ni>0?S.L[r+"-"+(ni-1)].d:null))}`;
+ $("m-steps").innerHTML=LB.map((l,i)=>{const v=S.L[r+"-"+i];return `<div class="p-2 rounded-xl border text-center ${v?(v.m==="o"?"bg-sage-light border-sage-border text-sage-dusty":v.m==="t"?"bg-amber-light border-amber-border text-amber-dusty":"bg-rose-light border-rose-border text-rose-dusty"):i===ni?"bg-dusty-50 border-dusty-300 text-dusty-800":"bg-greige-50 border-greige-200 text-greige-400"}"><div class="text-[10px]">${l}</div><div class="text-sm font-bold mt-0.5">${v?MK[v.m]:i===ni?"次":"−"}</div><div class="text-[10px] font-en">${v?md(v.d):""}</div></div>`}).join("");
+ hist(r);$("m-rec-label").textContent=`「${ni<5?LB[ni]:"もう一度"}」を記録する（紙で解いた日の分もここから）`;$("m-date").value=today();
+ $("m-marks").innerHTML=[["o","○","理由まで言えた","sage"],["t","△","あやしい","amber"],["x","×","まちがえた","rose"]].map(([m,s,l,c])=>`<button data-mm="${m}" class="tap py-2.5 rounded-xl bg-${c}-light text-${c}-dusty border border-${c}-border flex flex-col items-center min-h-[52px]"><span class="text-base font-bold leading-none">${s}</span><span class="text-[10px] font-semibold mt-1">${l}</span></button>`).join("");
+ $("m-memo").value=S.N[r]||"";$("m-undo").classList.toggle("hidden",ni===0);
+ const mo=$("modal");mo.classList.remove("hidden");mo.classList.add("flex");icons()}
+function hist(r){const opt=m=>["","o","t","x"].map(v=>`<option value="${v}" ${v===m?"selected":""}>${MK[v]}</option>`).join("");
+ const row=(key,l,v)=>`<div class="flex items-center gap-2 text-xs"><span class="w-16">${l}</span><input type="date" data-hd="${key}" value="${v.d}" class="border border-greige-200 rounded-lg px-2 py-1 text-base"><select data-hm="${key}" class="border border-greige-200 rounded-lg px-2 py-1 text-base">${opt(v.m)}</select>${key[0]==="E"?`<button data-hx="${key}" class="text-rose-dusty underline">削除</button>`:""}</div>`;
+ $("m-hist").innerHTML=LB.map((l,i)=>S.L[r+"-"+i]?row("L"+r+"-"+i,l,S.L[r+"-"+i]):"").join("")+S.E.map((e,n)=>e.r===r?row("E"+n,"追加",e):"").join("")}
+document.addEventListener("change",e=>{const k=e.target.dataset.hd||e.target.dataset.hm;if(!k)return;const v=k[0]==="L"?S.L[k.slice(1)]:S.E[+k.slice(1)];if(e.target.dataset.hd){if(e.target.value)v.d=e.target.value}else v.m=e.target.value;save();render()});
+document.addEventListener("click",e=>{const x=e.target.dataset.hx;if(x){S.E.splice(+x.slice(1),1)}else if(e.target.id==="m-add"){S.E.push({r:cur,d:today(),m:""})}else return;save();hist(cur);render()});
+function closeModal(){const mo=$("modal");mo.classList.add("hidden");mo.classList.remove("flex");cur=null}
+function saveMemo(){if(!cur)return;const v=$("m-memo").value.trim();if(v)S.N[cur]=v;else delete S.N[cur]}
+
+document.addEventListener("click",e=>{const g=s=>e.target.closest(s);let b;
+ if(b=g("[data-tab]")){tab=b.dataset.tab;render();scrollTo(0,0);return}
+ if(b=g(".rec")){mark(+b.dataset.r,+b.dataset.i,b.dataset.m);return}
+ if(b=g(".undo")){undo(+b.dataset.r,+b.dataset.i,b.dataset.n);return}
+ if(b=g(".open")){openModal(+b.dataset.r);return}
+ if(b=g("[data-open]")){openModal(+b.dataset.open);return}
+ if(b=g(".pull")){S.P[b.dataset.pull]=today();save();render();toast("今日のリストに入れたよ");return}
+ if(b=g(".mode-btn")){S.mode=b.dataset.mode;save();render();return}
+ if(b=g("[data-tcat]")){tcat=b.dataset.tcat;renderTable();icons();return}
+ if(b=g("[data-mm]")){const r=cur;saveMemo();closeModal();mark(r,nextRep(r)<5?nextRep(r):-1,b.dataset.mm,$("m-date").value||today());return}
+ if(g("#m-save")){saveMemo();save();closeModal();render();toast("メモを保存したよ");return}
+ if(g("#m-undo")){const r=cur,ni=nextRep(r);closeModal();if(ni>0)undo(r,ni-1);return}
+ if(g("#m-x")||e.target.id==="modal"){closeModal();return}
+ if(g("#morning-btn")){const t=today(),k=S.M.indexOf(t);if(k>=0)S.M.splice(k,1);else{S.M.push(t);toast("朝活できた！いいスタート☀️")}save();render();return}
+ if(g("#one-btn")){const t=today();if(!S.A.includes(t))S.A.push(t);save();render();toast("今日の1問、記録したよ。連続キープ！");return}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&cur)closeModal()});
+$("t-q").addEventListener("input",()=>{renderTable();icons()});$("t-st").addEventListener("change",()=>{renderTable();icons()});
+
+// ---- 保存（GAS→スプレッドシート） ----
+let ready=false,chain=Promise.resolve();
+const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+const note=m=>$("save-note").textContent=m;
+function cfg(){let u=LS("gasUrl"),k=LS("gasKey");if(!u){u=(prompt("GASのウェブアプリURL")||"").trim();if(u)LS("gasUrl",u)}if(!k){k=(prompt("合言葉")||"").trim();if(k)LS("gasKey",k)}return{u,k}}
+async function api(action,state){const{u,k}=cfg();const j=await(await fetch(u,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({key:k,action,state})})).json();if(!j.ok){if(j.error==="key")LS("gasKey","");throw 1}return j}
+function push(){const body=JSON.parse(JSON.stringify(S));chain=chain.then(()=>api("set",body)).then(()=>{LS("dirty","");note("スプレッドシートに保存したよ")}).catch(()=>note("保存できなかったよ。この端末には残ってるから、通信を確認して開き直してね"))}
+function save(){LS("takkenNav",JSON.stringify(S));LS("dirty","1");if(ready)push()}
+async function load(){try{if(ready&&LS("dirty")){push();return}await chain;const j=await api("get");ready=true;if(LS("dirty"))push();else{S=clean(j.state);LS("takkenNav",JSON.stringify(S));if(!cur)render();note("スプレッドシートから読み込んだよ")}}catch(e){note("読み込めなかったよ。URL・合言葉・通信を確認して開き直してね")}}
+try{const ls=LS("takkenNav");if(ls)S=clean(JSON.parse(ls))}catch(e){}
+render();note("記録を読み込み中…");load();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!cur)load()});
+let lastDay=today();setInterval(()=>{if(!cur&&today()!==lastDay){lastDay=today();render()}},60000);
+}
+</script>
+</body>
+</html>
